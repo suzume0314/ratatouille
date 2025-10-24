@@ -8,5 +8,5 @@
     },
     "trial split": "timeline",
     "trial range": [-5, 5],
-    "trial type annotator": "stationary_vs_mobile"
+    "trial type annotator": "cued_stationary_vs_mobile"
 }

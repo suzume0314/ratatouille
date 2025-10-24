@@ -104,21 +104,67 @@ def trial_type_annotator(trial_node: Trial | FovTrial, trial_align: float, trial
         else:
             raise ValueError(f"Cannot determine trial type in {trial_node.timeline.v}, got puff duration {puff_duration}")
         
-    def io_stationary_vs_mobile(trial_node: Trial | FovTrial, trial_align: float):
+
+    def io_cued_stationary_vs_mobile(trial_node: Trial | FovTrial, trial_align: float):
+        """Combined annotator: classifies trials by both CuedPuff/CuedBlank AND Stationary/Mobile"""
         assert trial_node.data.timeline is not None, f"Cannot find timeline in {trial_node}"
         assert trial_node.data.whisker is not None, f"Cannot find whisker in {trial_node}"
 
+        # zoom into the core trial range
+        core_trial_timeline = trial_node.data.timeline.aligned_to(trial_align).segment(*DEFAULT_TRIAL_RANGE_FOR_TRIAL_TYPE_ANNOTATION)
+
+        # Determine if CuedPuff or CuedBlank
+        # Buzzer mark
+        if core_trial_timeline.includes("BuzzerOn"):
+            buzzer_mark = 1
+        elif not core_trial_timeline.includes(AUDITORY_EVENTS_DEFAULT):
+            buzzer_mark = 0
+        else:
+            raise ValueError(f"Cannot determine buzzer mark in {trial_node.coordinate}")
+
+        # Stim mark
+        if core_trial_timeline.includes(("VerticalPuffOn", "Puff")):
+            stim_mark = 1
+        elif core_trial_timeline.includes(("BlankOn", "FakeRelayOn", "Blank")):
+            stim_mark = -1
+        else:
+            raise ValueError(f"Cannot determine stim mark in {trial_node.coordinate}")
+
+        # Reward mark (should be 0 for CuedPuff/CuedBlank)
+        if core_trial_timeline.includes("WaterOn"):
+            reward_mark = 1
+        elif core_trial_timeline.includes("NoWaterOn"):
+            reward_mark = -1
+        elif not core_trial_timeline.includes(REWARD_EVENTS_DEFAULT):
+            reward_mark = 0
+        else:
+            raise ValueError(f"Cannot determine reward mark in {trial_node.coordinate}")
+
+        core_marks = (buzzer_mark, stim_mark, reward_mark)
+
+        # Determine trial stimulus type
+        if core_marks == (1, 1, 0):
+            stim_type = "CuedPuff"
+        elif core_marks == (1, -1, 0):
+            stim_type = "CuedBlank"
+        else:
+            raise ValueError(f"Expected CuedPuff or CuedBlank trial, got core marks {core_marks} in {trial_node.coordinate}")
+
+        # Determine stationary vs mobile
         pre_stim_whisker = trial_node.data.whisker.aligned_to(trial_align).segment(*TRIAL_TYPE_ANNOTATION_WHISKER_RANGE)
         if pre_stim_whisker.v.mean() < TRIAL_TYPE_ANNOTATION_WHISKER_THRESHOLD:
-            trial_node.info["trial_type"] = "Stationary"
+            mobility_type = "Stationary"
         else:
-            trial_node.info["trial_type"] = "Mobile"
+            mobility_type = "Mobile"
+
+        trial_node.info["trial_type"] = f"{mobility_type}_{stim_type}"
         
+
 
     trial_type_annotator_options = {
         "default": io_default,
         "js_jux": io_js_jux,
-        "stationary_vs_mobile": io_stationary_vs_mobile,
+        "cued_stationary_vs_mobile": io_cued_stationary_vs_mobile,
     }
     if trial_type_annotator_name is None:
         logger.debug("No trial type annotator specified, skip trial type annotation")

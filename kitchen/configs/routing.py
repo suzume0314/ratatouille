@@ -6,7 +6,7 @@ from typing import List, Optional
 from kitchen.structure.hierarchical_data_structure import DataSet, Node
 
 
-ROOT_PATH = (r"C:\Users\maxyc\PycharmProjects\Ratatouille")
+ROOT_PATH = (r"/Users/alicezhang/Desktop/Pitt/Barth_Lab/data_analysis/ratatouille")
 DATA_PATH = path.join(ROOT_PATH, "ingredients")
 FIGURE_PATH = path.join(ROOT_PATH, "cuisine")
 TEST_PATH = path.join(ROOT_PATH, "critic")
